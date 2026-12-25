@@ -52,6 +52,14 @@ nav{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max
 nav button,nav button.o{border:0;box-shadow:none;background:var(--peach);color:#111;font-size:12px;padding:11px 2px}
 nav button.o{background:transparent;color:#ddd}
 </style>
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<script>
+window.OneSignalDeferred=window.OneSignalDeferred||[];
+OneSignalDeferred.push(async function(OneSignal){
+ await OneSignal.init({appId:"4977bf78-a064-4cfa-9f3b-e1561f61689a",serviceWorkerPath:"zaakboys/push/OneSignalSDKWorker.js",serviceWorkerParam:{scope:"/zaakboys/push/"}});
+ OneSignal.Slidedown.promptPush();
+});
+</script>
 </head>
 <body>
 <div id="sp" aria-hidden="true"><b>ZAAK</b><span>BOYS</span></div>
