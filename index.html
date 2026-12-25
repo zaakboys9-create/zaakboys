@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zaak Boys</title>
+<meta name="claude:search" content="Zaak Boys is a black and white catering staff app demo. An admin adds works and workers and scans QR codes; workers take work and show their QR for check-in and check-out.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Jost:wght@400;500;600&display=swap">
+<style>
+#sp{position:fixed;inset:0;z-index:20;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;animation:out .6s 2s forwards}
+#sp b{font:700 56px Cinzel,Georgia,serif;letter-spacing:.2em;padding-left:.2em;animation:glow 1.4s both}
+#sp span{border-top:1px solid #fff;margin-top:8px;padding-top:6px;letter-spacing:.6em;padding-left:.6em;animation:glow 1.4s .3s both}
+@keyframes glow{from{opacity:0;filter:blur(8px)}to{opacity:1;filter:blur(0)}}
+@keyframes out{to{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#sp b,#sp span{animation:none}}
+button.adm{display:block;width:auto;margin:40vh auto 0;padding:7px 18px;font-size:13px}
+:root{--bg:#fff;--fg:#000;--mut:#666;--line:#ddd;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#000;--fg:#fff;--mut:#999;--line:#333;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#000;--fg:#fff;--mut:#999;--line:#333;color-scheme:dark}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 Jost,system-ui,sans-serif}
+main{max-width:460px;margin:auto;padding:20px 16px 96px}
+h1{font:700 28px Cinzel,Georgia,serif;letter-spacing:.06em;text-align:center;margin:0 0 18px;border-bottom:3px double var(--fg);padding-bottom:10px}
+.c{border:1px solid var(--fg);padding:14px;margin-bottom:12px}
+.c b{font-size:18px}.m{color:var(--mut);font-size:14px}
+button,a.b,input,select{font:inherit;width:100%;padding:12px;margin-top:8px;border:1px solid var(--fg);background:var(--bg);color:var(--fg);border-radius:0}
+button,a.b{background:var(--fg);color:var(--bg);font-weight:600;display:block;text-align:center;text-decoration:none}
+button.o,a.o{background:var(--bg);color:var(--fg)}
+button:disabled{opacity:.4}
+.r{display:flex;gap:8px}.r>*{flex:1;font-size:14px;padding:8px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--fg)}
+nav button{margin:0;font-size:13px;padding:10px 2px}
+#qr{background:#fff;padding:14px;width:208px;margin:12px auto}
+.mid{text-align:center}
+:root{--bg:#f1f0ee;--fg:#141414;--mut:#666;--card:#fff;--peach:#f3ca92;--blue:#a9b2f4}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101010;--fg:#f5f5f5;--mut:#aaa;--card:#1d1d1d}}
+:root[data-theme=dark]{--bg:#101010;--fg:#f5f5f5;--mut:#aaa;--card:#1d1d1d}
+.c{border:0;border-radius:24px;padding:16px;background:var(--card)}
+.c:not(:has(form,select)){--fg:#141414;--bg:#fff;--mut:#3a3a3a;background:var(--peach);color:var(--fg)}
+.c:nth-of-type(even):not(:has(form,select)){background:var(--blue)}
+button,a.b,input,select{border-radius:999px;border-color:transparent;padding:11px 18px}
+input,select{background:var(--bg);border-color:#8884}
+button,a.b{box-shadow:0 3px 10px #0003;transition:transform .1s}
+button:active{transform:scale(.96)}
+button.o,a.o{border-color:#8886;box-shadow:none}
+.c>button,.c>a.b{display:inline-block;width:auto;font-size:14px;padding:8px 18px;margin-right:6px}
+.r{align-items:center}.r>*{margin-top:8px}
+nav{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:436px;margin:auto;padding:6px;gap:4px;background:#111;border:1px solid #333;border-radius:999px}
+nav button,nav button.o{border:0;box-shadow:none;background:var(--peach);color:#111;font-size:12px;padding:11px 2px}
+nav button.o{background:transparent;color:#ddd}
+</style>
+</head>
+<body>
+<div id="sp" aria-hidden="true"><b>ZAAK</b><span>BOYS</span></div>
+<main id="v"></main><nav id="n"></nav>
+<script>
+const $=id=>document.getElementById(id);
+let D={admin:null,works:[],boys:[],me:null},tab=0,scan;
+try{D=JSON.parse(localStorage.getItem('zaak'))||D}catch(e){}
+const save=()=>{try{localStorage.setItem('zaak',JSON.stringify(D))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+let msg='',sel=0,pay=0;
+const exp=b=>new Set([...(b.hist||[]),...D.works.filter(w=>w.ids.includes(b.id)).map(w=>w.id)]).size;
+function setPaid(i,id,v){const w=D.works.find(x=>x.id===i);w.paid={...w.paid,[id]:v};save()}
+const rec=(w,id)=>({place:w.place,time:w.time,wage:w.wage,paid:!!(w.paid||{})[id]});
+function copy(el,t){navigator.clipboard.writeText(t).then(()=>el.textContent='Copied').catch(()=>el.textContent='Hold the text to copy')}
+function row(label,val){return val?`<div class="r"><span>${label}: ${esc(val)}</span><button class="o" style="flex:0 0 70px" data-v="${esc(val)}" onclick="copy(this,this.dataset.v)">Copy</button></div>`:''}
+function payList(w){return w.ids.map(id=>{const b=D.boys.find(x=>x.id===id),link=b.link||(b.upi?'upi://pay?pa='+encodeURIComponent(b.upi)+'&pn='+encodeURIComponent(b.name)+'&cu=INR':'');
+ const pic=b.img?`<img src="${b.img}" alt="Payment QR of ${esc(b.name)}" style="width:160px;display:block;margin:8px auto">`:'';
+ return `<div class="c"><b>${esc(b.name)}</b><div class="m">Pay: ₹${esc(w.wage)}</div><label style="display:block"><input type="checkbox" style="width:20px;height:20px;vertical-align:middle" ${(w.paid||{})[id]?'checked':''} onchange="setPaid(${w.id},'${id}',this.checked)"> Admin payment</label>${row('GPay',b.ph)}${row('UPI',b.upi)}${link?`<a href="${esc(link)}" target="_blank">${pic}</a><a class="b" href="${esc(link)}" target="_blank">Pay with UPI app</a>`:pic}</div>`}).join('')||'<p>No boys in this work.</p>'}
+async function photo(file){const i=await createImageBitmap(file),k=Math.min(1,500/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.85)}
+function go(t){tab=t;msg='';draw()}
+function stopScan(){if(scan){const s=scan;scan=null;s.stop().catch(()=>{})}}
+function info(w){return `<b>${esc(w.place)}</b><div>Pay: ₹${esc(w.wage)}</div><div class="m">Reporting time: ${esc(w.time.replace('T',' '))}<br>Spots filled: ${w.ids.length}/${w.need}</div>`}
+const loc=w=>`<a class="b o" target="_blank" rel="noopener" href="${esc(/^https?:/.test(w.loc)?w.loc:'https://maps.google.com/?q='+encodeURIComponent(w.loc))}">Location</a>`;
+function draw(){
+ stopScan();
+ const me=D.me,v=$('v'),n=$('n');
+ if(!me){n.hidden=true;
+  v.innerHTML=`<h1>Zaak Boys</h1><button onclick="login('boy')">Boy Login</button><button class="o adm" onclick="login('admin')">Admin Login</button>`;return}
+ n.hidden=false;
+ const names=me==='admin'?['Add Work','Boys','Work Boys','In / Out']:['Home','Work','Profile','My Payments'];
+ n.innerHTML=names.map((x,i)=>`<button class="${i===tab?'':'o'}" onclick="go(${i})">${x}</button>`).join('');
+ let h=`<h1>${names[tab]}</h1>`+(msg?`<div class="c">${esc(msg)}</div>`:'');
+ if(me==='admin'){
+  if(tab===0){h+=`<div class="c"><form onsubmit="addWork(event)"><input name="place" placeholder="Place" required><input name="wage" type="number" placeholder="Wage (₹)" required><input name="loc" placeholder="Google Maps link" required><input name="time" type="datetime-local" aria-label="Reporting time" required><input name="need" type="number" min="1" placeholder="Required boys" required><button>Add Work</button></form></div><button class="o" onclick="logout()">Admin Logout</button>`}
+  if(tab===3){h+=`<div class="c"><b>QR Scanner</b><select id="wk" aria-label="Work" onchange="sel=+this.value;draw()">${D.works.map(w=>`<option value="${w.id}" ${w.id===sel?'selected':''}>${esc(w.place)}, ${esc(w.time.replace('T',' '))}</option>`).join('')}</select><div id="cam"></div><button onclick="camera()">Scan QR (live)</button><label class="m">Or take a photo of the QR<input type="file" accept="image/*" capture="environment" onchange="snap(this)"></label><div id="dec" hidden></div><input id="mid" placeholder="Or enter Boy ID"><button class="o" onclick="mark($('mid').value)">In / Out</button></div>`;
+  const w=D.works.find(x=>x.id===sel)||D.works[0];if(w)h+=w.ids.map(id=>{const b=D.boys.find(x=>x.id===id),c=(w.scans||{})[id]||0;return `<div class="r"><span>${esc(b.name)} (${id})</span><span style="text-align:right">${['Not in','IN','OUT'][c]}</span></div>`}).join('')}
+  if(tab===1){h+=`<div class="c"><form onsubmit="addBoy(event)"><input name="nm" placeholder="Boy name" required><input name="pw" placeholder="Password" required minlength="6"><input name="ph" type="tel" placeholder="GPay number"><input name="upi" placeholder="UPI ID"><label class="m">Payment QR photo<input name="img" type="file" accept="image/*"></label><div id="dec" hidden></div><button>Add Boy</button></form></div>`+D.boys.map(b=>`<div class="c"><b>${esc(b.name)}</b><div class="m">${b.id}, password: ${esc(b.pw)}<br>Experience: ${exp(b)}<br>${b.log.slice(-2).map(esc).join('<br>')}</div><button class="o" onclick="kick('${b.id}')">Kick</button></div>`).join('')}
+  if(tab===2){h+=D.works.map(w=>`<div class="c">${info(w)}${w.ids.map(id=>{const b=D.boys.find(x=>x.id===id);return `<div class="r"><span>${esc(b.name)} (${id})</span><button class="o" onclick="drop(${w.id},'${id}')">Remove</button></div>`}).join('')}<button onclick="pay=pay===${w.id}?0:${w.id};draw()">Payment</button>${pay===w.id?payList(w):''}<button class="o" onclick="delWork(${w.id})">Delete Work</button></div>`).join('')||'<p>No works yet. Create one in Add Work.</p>'}
+ }else{
+  const b=D.boys.find(x=>x.id===me);
+  if(tab===0){h+=D.works.filter(w=>!w.ids.includes(me)).map(w=>{const full=w.ids.length>=w.need;return `<div class="c">${info(w)}<button ${full?'disabled':''} onclick="take(${w.id})">${full?'Closed':'Add Work'}</button></div>`}).join('')||'<p>No new works right now.</p>'}
+  if(tab===1){h+=D.works.filter(w=>w.ids.includes(me)).map(w=>`<div class="c">${info(w)}${(w.scans||{})[me]>=2?'<p><b>QR code expired</b></p>':''}<div class="r"><a class="b" href="mailto:${esc(D.admin.email)}">Contact Admin</a>${loc(w)}</div></div>`).join('')||'<p>You have not taken any work yet. Pick one from Home.</p>'}
+  if(tab===3){h+=[...D.works.filter(w=>w.ids.includes(me)).map(w=>rec(w,me)),...(b.past||[])].map(p=>`<div class="c"><b>${esc(p.place)}</b><div class="m">${esc(p.time.split('T')[0])}</div><div>₹${esc(p.wage)}</div><b>${p.paid?'✓ Payment':'Unpayment'}</b></div>`).join('')||'<p>No payments yet.</p>'}
+  if(tab===2){h+=`<div class="c mid"><div id="qr"></div><b>${esc(b.name)}</b><div>Boy ID: ${b.id}</div><div>GPay: ${esc(b.ph||'Not added')}</div><div>Experience: ${exp(b)}</div></div><button class="o" onclick="logout()">Logout</button>`}
+ }
+ v.innerHTML=h;
+ if($('qr')){if(window.QRCode)new QRCode($('qr'),{text:me,width:180,height:180});else $('qr').textContent=me}
+}
+function login(role){
+ const first=role==='admin'&&!D.admin;
+ $('v').innerHTML=`<h1>${role==='admin'?'Admin':'Boy'} Login</h1>${first?'<p>First time here? Set your admin email and a new password.</p>':''}<form onsubmit="check(event,'${role}')"><input name="u" ${role==='admin'?'type="email" placeholder="Email"':'placeholder="Boy ID"'} required><input name="p" type="password" placeholder="Password" required><button>Login</button></form><p id="er"></p><button class="o" onclick="draw()">Back</button>`;
+}
+function check(e,role){e.preventDefault();const f=e.target,u=f.u.value.trim(),p=f.p.value;
+ if(role==='admin'){if(!D.admin)D.admin={email:u,pw:p};if(D.admin.email!==u||D.admin.pw!==p)return $('er').textContent='Incorrect email or password.';D.me='admin'}
+ else{const b=D.boys.find(x=>x.id===u.toUpperCase()&&x.pw===p);if(!b)return $('er').textContent='Incorrect Boy ID or password.';D.me=b.id}
+ save();go(0)}
+function logout(){D.me=null;save();go(0)}
+function addWork(e){e.preventDefault();D.works.unshift({...Object.fromEntries(new FormData(e.target)),id:Date.now(),ids:[]});save();msg='Work added.';draw()}
+async function addBoy(e){e.preventDefault();const f=e.target,file=f.img.files[0];let img='',link='';
+ if(file){try{img=await photo(file)}catch(x){}try{const t=await new Html5Qrcode('dec').scanFile(file,false);if(t.startsWith('upi://'))link=t}catch(x){}}
+ D.seq=(D.seq||100)+1;const id='ZB'+D.seq;D.boys.push({id,name:f.nm.value,pw:f.pw.value,ph:f.ph.value.trim(),upi:f.upi.value.trim(),img,link,log:[]});save();msg=`${f.nm.value} added. Boy ID: ${id}`;draw()}
+function take(i){const w=D.works.find(x=>x.id===i);if(w.ids.length<w.need&&!w.ids.includes(D.me))w.ids.push(D.me);save();draw()}
+function drop(i,id){const w=D.works.find(x=>x.id===i);w.ids=w.ids.filter(x=>x!==id);save();draw()}
+function sure(t){if(event.target.dataset.ok)return true;event.target.dataset.ok=1;event.target.textContent=t;return false}
+function kick(id){if(!sure('Tap again to confirm'))return;D.boys=D.boys.filter(b=>b.id!==id);D.works.forEach(w=>w.ids=w.ids.filter(x=>x!==id));save();draw()}
+function delWork(i){if(!sure('Tap again to confirm'))return;D.boys.forEach(b=>{if(D.works.some(w=>w.id===i&&w.ids.includes(b.id))){b.hist=[...(b.hist||[]),i];b.past=[...(b.past||[]),rec(D.works.find(w=>w.id===i),b.id)]}});D.works=D.works.filter(w=>w.id!==i);save();draw()}
+function mark(t){const b=D.boys.find(x=>x.id===t.trim().toUpperCase());
+ if(!b){msg='Boy ID not found.';return draw()}
+ const w=D.works.find(x=>x.id===+$('wk').value);
+ if(!w||!w.ids.includes(b.id)){msg=b.name+' has not taken this work.';return draw()}
+ w.scans=w.scans||{};const c=w.scans[b.id]||0;
+ if(c>=2){msg=b.name+': QR code expired for this work.';return draw()}
+ w.scans[b.id]=c+1;const s=(c?'OUT ':'IN ')+new Date().toLocaleString('en-IN');b.log.push(w.place+': '+s);save();msg=b.name+': '+s+(c?'. QR code expired for this work.':'');draw()}
+async function snap(inp){const f=inp.files[0];if(!f)return;stopScan();try{mark(await new Html5Qrcode('dec').scanFile(f,false))}catch(e){msg='No QR found. Take a closer, clearer photo.';draw()}}
+function camera(){if(scan)return;const fail=()=>{scan=null;$('cam').textContent='Live camera is blocked here. Take a photo of the QR below.'};
+ try{const s=new Html5Qrcode('cam');scan=s;s.start({facingMode:'environment'},{fps:10,qrbox:200},t=>{if(scan===s)mark(t)}).catch(fail)}catch(e){fail()}}
+draw();
+</script>
+<script type="module">
+const V='https://www.gstatic.com/firebasejs/13.5.1/firebase-';
+const {initializeApp}=await import(V+'app.js');
+const A=await import(V+'auth.js'), F=await import(V+'firestore.js');
+const cfg={apiKey:"AIzaSyD0umjSfX60RSlG1bhahFVKV6gSjEx8ATQ",authDomain:"zaak-boys-64df6.firebaseapp.com",projectId:"zaak-boys-64df6",storageBucket:"zaak-boys-64df6.firebasestorage.app",messagingSenderId:"627478404620",appId:"1:627478404620:web:ac50914b8b4b6fe37dd829"};
+const ADMIN='zaakboys9@gmail.com', mail=id=>id.trim().toLowerCase()+'@zaakboys.app';
+const app=initializeApp(cfg), auth=A.getAuth(app), db=F.getFirestore(app);
+const maker=A.getAuth(initializeApp(cfg,'maker'));
+let cache={},uid={},off=[];
+const fresh=()=>({admin:{email:ADMIN},works:[],boys:[],me:null});
+const fail=e=>{msg='Error: '+(e.code||e.message);draw()};
+function refresh(){const a=document.activeElement;if(scan||(a&&['INPUT','SELECT'].includes(a.tagName)&&a.type!=='checkbox'))return;draw()}
+window.save=()=>{if(D.me!=='admin')return;const now={};
+ D.works.forEach(w=>now['works/'+w.id]=w);D.boys.forEach(b=>now['boys/'+uid[b.id]]=b);
+ for(const p in now){const s=JSON.stringify(now[p]);if(cache[p]!==s){cache[p]=s;F.setDoc(F.doc(db,p),JSON.parse(s)).catch(fail)}}
+ for(const p in cache)if(!now[p]){delete cache[p];F.deleteDoc(F.doc(db,p)).catch(fail)}};
+const take_=(d,p)=>{const x=d.data();cache[p+d.id]=JSON.stringify(x);return x};
+function forget(p){for(const k in cache)if(k.startsWith(p))delete cache[k]}
+function listen(q,cb){off.push(F.onSnapshot(q,cb,fail))}
+A.onAuthStateChanged(auth,async u=>{off.forEach(f=>f());off=[];cache={};uid={};D=fresh();tab=0;
+ if(!u)return draw();
+ const admin=u.email===ADMIN;
+ if(admin)D.me='admin';
+ else{const s=await F.getDoc(F.doc(db,'boys',u.uid));if(!s.exists())return A.signOut(auth);D.me=s.data().id}
+ listen(F.collection(db,'works'),s=>{forget('works/');D.works=s.docs.map(d=>take_(d,'works/')).sort((a,b)=>b.id-a.id);refresh()});
+ if(admin)listen(F.collection(db,'boys'),s=>{forget('boys/');D.boys=s.docs.map(d=>{const b=take_(d,'boys/');uid[b.id]=d.id;return b});refresh()});
+ else listen(F.doc(db,'boys',u.uid),d=>{if(!d.exists())return A.signOut(auth);D.boys=[d.data()];refresh()});
+});
+window.check=(e,role)=>{e.preventDefault();const f=e.target,u=f.u.value.trim();
+ A.signInWithEmailAndPassword(auth,role==='admin'?u:mail(u),f.p.value).catch(()=>$('er').textContent='Incorrect login details.')};
+window.logout=()=>A.signOut(auth);
+window.take=i=>F.updateDoc(F.doc(db,'works',String(i)),{ids:F.arrayUnion(D.me)}).catch(()=>{msg='Could not take this work. It may be full.';draw()});
+window.addBoy=async e=>{e.preventDefault();const f=e.target,file=f.img.files[0],btn=f.querySelector('button');btn.disabled=true;
+ let img='',link='';
+ if(file){try{img=await photo(file)}catch(x){}try{const t=await new Html5Qrcode('dec').scanFile(file,false);if(t.startsWith('upi://'))link=t}catch(x){}}
+ let n=Math.max(100,...D.boys.map(b=>+b.id.slice(2)))+1;
+ for(;;n++){const id='ZB'+n;
+  try{const c=await A.createUserWithEmailAndPassword(maker,mail(id),f.pw.value);
+   await F.setDoc(F.doc(db,'boys',c.user.uid),{id,name:f.nm.value,pw:f.pw.value,ph:f.ph.value.trim(),upi:f.upi.value.trim(),img,link,log:[]});
+   await A.signOut(maker);msg=f.nm.value+' added. Boy ID: '+id;return draw()}
+  catch(x){if(x.code!=='auth/email-already-in-use')return fail(x)}}};
+D=fresh();draw();
+</script>
+</body>
+</html>
