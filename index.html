@@ -56,12 +56,20 @@ nav button.o{background:transparent;color:#ddd}
 <script>
 window.OneSignalDeferred=window.OneSignalDeferred||[];
 OneSignalDeferred.push(async function(OneSignal){
- await OneSignal.init({appId:"4977bf78-a064-4cfa-9f3b-e1561f61689a",serviceWorkerPath:"zaakboys/push/OneSignalSDKWorker.js",serviceWorkerParam:{scope:"/zaakboys/push/"}});
- OneSignal.Slidedown.promptPush();
+ try{
+  await OneSignal.init({appId:"4977bf78-a064-4cfa-9f3b-e1561f61689a",serviceWorkerPath:"zaakboys/push/OneSignalSDKWorker.js",serviceWorkerParam:{scope:"/zaakboys/push/"}});
+  window.os=OneSignal;OneSignal.Slidedown.promptPush();
+ }catch(e){window.osErr=e.message||String(e)}
 });
+async function bell(){
+ if(!window.os)return alert('Notifications not ready: '+(window.osErr||'still loading or blocked. Try again.'));
+ if(Notification.permission==='denied')return alert('Notifications are blocked. Allow them in Chrome site settings.');
+ try{await os.Notifications.requestPermission();if(Notification.permission==='granted'){await os.User.PushSubscription.optIn();alert('Notifications enabled')}else alert('Permission not granted')}catch(e){alert(e.message)}
+}
 </script>
 </head>
 <body>
+<button onclick="bell()" aria-label="Enable notifications" style="position:fixed;top:10px;right:10px;width:44px;height:44px;margin:0;padding:0;z-index:5">🔔</button>
 <div id="sp" aria-hidden="true"><b>ZAAK</b><span>BOYS</span></div>
 <main id="v"></main><nav id="n"></nav>
 <script>
