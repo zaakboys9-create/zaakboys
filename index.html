@@ -67,6 +67,9 @@ async function bell(){
  try{await os.Notifications.requestPermission();if(Notification.permission==='granted'){await os.User.PushSubscription.optIn();alert('Notifications enabled')}else alert('Permission not granted')}catch(e){alert(e.message)}
 }
 </script>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="icon-192.png">
 </head>
 <body>
 <button onclick="bell()" aria-label="Enable notifications" style="position:fixed;top:10px;right:10px;width:44px;height:44px;margin:0;padding:0;z-index:5">🔔</button>
