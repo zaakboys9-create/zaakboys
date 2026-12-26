@@ -191,6 +191,12 @@ window.addBoy=async e=>{e.preventDefault();const f=e.target,file=f.img.files[0],
    await F.setDoc(F.doc(db,'boys',c.user.uid),{id,name:f.nm.value,pw:f.pw.value,ph:f.ph.value.trim(),upi:f.upi.value.trim(),img,link,log:[]});
    await A.signOut(maker);msg=f.nm.value+' added. Boy ID: '+id;return draw()}
   catch(x){if(x.code!=='auth/email-already-in-use')return fail(x)}}};
+const add=addWork;
+window.addWork=async e=>{const f=new FormData(e.target),place=f.get('place'),time=f.get('time');add(e);
+ try{const r=await fetch('https://zaak-push.zaakboys9.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:await auth.currentUser.getIdToken(),place,time})});
+  const t=await r.text();msg=r.ok&&!t.includes('"errors"')?'Work added. Notification sent.':'Work added, but notification failed: '+r.status+' '+t.slice(0,120)}
+ catch(x){msg='Work added, but notification failed: '+x.message}
+ refresh()};
 D=fresh();draw();
 </script>
 </body>
