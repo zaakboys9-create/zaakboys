@@ -79,7 +79,7 @@ async function bell(){
 const $=id=>document.getElementById(id);
 let D={admin:null,works:[],boys:[],me:null},tab=0,scan;
 try{D=JSON.parse(localStorage.getItem('zaak'))||D}catch(e){}
-const save=()=>{try{localStorage.setItem('zaak',JSON.stringify(D))}catch(e){}};
+let save=()=>{try{localStorage.setItem('zaak',JSON.stringify(D))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 let msg='',sel=0,pay=0;
 const exp=b=>new Set([...(b.hist||[]),...D.works.filter(w=>w.ids.includes(b.id)).map(w=>w.id)]).size;
@@ -162,7 +162,7 @@ let cache={},uid={},off=[];
 const fresh=()=>({admin:{email:ADMIN},works:[],boys:[],me:null});
 const fail=e=>{msg='Error: '+(e.code||e.message);draw()};
 function refresh(){const a=document.activeElement;if(scan||(a&&['INPUT','SELECT'].includes(a.tagName)&&a.type!=='checkbox'))return;draw()}
-window.save=()=>{if(D.me!=='admin')return;const now={};
+save=()=>{if(D.me!=='admin')return;const now={};
  D.works.forEach(w=>now['works/'+w.id]=w);D.boys.forEach(b=>now['boys/'+uid[b.id]]=b);
  for(const p in now){const s=JSON.stringify(now[p]);if(cache[p]!==s){cache[p]=s;F.setDoc(F.doc(db,p),JSON.parse(s)).catch(fail)}}
  for(const p in cache)if(!now[p]){delete cache[p];F.deleteDoc(F.doc(db,p)).catch(fail)}};
