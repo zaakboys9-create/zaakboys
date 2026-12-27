@@ -52,6 +52,9 @@ nav{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max
 nav button,nav button.o{border:0;box-shadow:none;background:var(--peach);color:#111;font-size:12px;padding:11px 2px}
 nav button.o{background:transparent;color:#ddd}
 nav[hidden]{display:none}
+#gear{position:fixed;top:10px;left:10px;width:44px;height:44px;margin:0;padding:0;z-index:5}
+#drawer{position:fixed;top:0;bottom:0;left:0;width:78%;max-width:300px;z-index:8;overflow:auto;background:var(--card);box-shadow:4px 0 24px #0008;padding:calc(14px + env(safe-area-inset-top,0px)) 16px 24px}
+#gear[hidden],#drawer[hidden]{display:none}
 .lg{position:fixed;inset:0;z-index:6;overflow:auto;background:#fff;color:#111;color-scheme:light;padding:calc(24px + env(safe-area-inset-top,0px)) 24px 24px}
 .lg .box{max-width:380px;margin:auto}.lg svg{width:100%;max-height:200px}.lg h2{font-size:30px;margin:16px 0 0}.lg p{color:#555;margin:4px 0 12px}
 .lg input{background:#f2f2f2;color:#111;border:0;border-radius:14px;padding:15px}
@@ -81,6 +84,8 @@ async function bell(){
 <body>
 <button onclick="bell()" aria-label="Enable notifications" style="position:fixed;top:10px;right:10px;width:44px;height:44px;margin:0;padding:0;z-index:5">🔔</button>
 <div id="sp" aria-hidden="true"><b>ZAAK</b><span>BOYS</span></div>
+<button id="gear" hidden onclick="openSet()" aria-label="Settings">⚙️</button>
+<div id="drawer" hidden></div>
 <main id="v"></main><nav id="n"></nav>
 <script>
 const $=id=>document.getElementById(id);
@@ -88,7 +93,12 @@ let D={admin:null,works:[],boys:[],me:null},tab=0,scan;
 try{D=JSON.parse(localStorage.getItem('zaak'))||D}catch(e){}
 let save=()=>{try{localStorage.setItem('zaak',JSON.stringify(D))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
-let msg='',sel=0,pay=0;
+let msg='',sel=0,pay=0,q='';
+function searchBoy(v){q=v.trim().toLowerCase();document.querySelectorAll('.boy').forEach(c=>c.hidden=!c.dataset.k.includes(q))}
+function openSet(){const b=D.boys.find(x=>x.id===D.me);if(!b)return;const d=$('drawer');d.hidden=false;
+ d.innerHTML=`<button class="o" onclick="this.parentNode.hidden=true">Close</button><div style="text-align:center"><div id="sqr" style="background:#fff;padding:8px;width:116px;margin:12px auto"></div><b>Boy ID: ${b.id}</b></div>
+<form onsubmit="saveSet(event)"><label class="m">GPay number<input name="ph" type="tel" value="${esc(b.ph||'')}"></label><label class="m">UPI ID<input name="upi" value="${esc(b.upi||'')}"></label><label class="m">Scanner photo<input name="img" type="file" accept="image/*"></label>${b.img?`<img src="${b.img}" alt="Your payment QR" style="width:110px;display:block;margin:8px auto">`:''}<button>Save</button></form><p id="sm"></p><div id="dec" hidden></div>`;
+ if(window.QRCode)new QRCode($('sqr'),{text:b.id,width:100,height:100})}
 const exp=b=>new Set([...(b.hist||[]),...D.works.filter(w=>w.ids.includes(b.id)).map(w=>w.id)]).size;
 function setPaid(i,id,v){const w=D.works.find(x=>x.id===i);w.paid={...w.paid,[id]:v};save()}
 const rec=(w,id)=>({place:w.place,time:w.time,wage:w.wage,paid:!!(w.paid||{})[id]});
@@ -105,6 +115,7 @@ const loc=w=>`<a class="b o" target="_blank" rel="noopener" href="${esc(/^https?
 function draw(){
  stopScan();
  const me=D.me,v=$('v'),n=$('n');
+ $('gear').hidden=!me||me==='admin';if($('gear').hidden)$('drawer').hidden=true;
  if(!me)return login('boy');
  n.hidden=false;
  const names=me==='admin'?['Add Work','Boys','Work Boys','In / Out']:['Home','Work','Profile','My Payments'];
@@ -116,7 +127,7 @@ function draw(){
   h+='<h1 style="font-size:20px;margin-top:24px">Work History</h1>'+(D.works.map(w=>`<div class="c"><b>${esc(w.place)}</b><div class="m">${esc(w.time.replace('T',' '))}</div>${w.ids.map(id=>{const x=D.boys.find(y=>y.id===id);if(!x)return '';const t=(w.times||{})[id]||[],c=(w.scans||{})[id]||0;
  const at=(n,k)=>t[n]||((x.log||[]).find(l=>l.startsWith(w.place+': '+k+' '))||'').slice((w.place+': '+k+' ').length)||(c>n?'Marked':'-');
  return `<div style="border-top:1px solid #0003;margin-top:8px;padding-top:8px"><b>${esc(x.name)}</b> (${id})<div>IN: ${esc(at(0,'IN'))}</div><div>OUT: ${esc(at(1,'OUT'))}</div></div>`}).join('')||'<p>No boys yet.</p>'}</div>`).join('')||'<p>No works yet.</p>')}
-  if(tab===1){h+=`<div class="c"><form onsubmit="addBoy(event)"><input name="nm" placeholder="Boy name" required><input name="pw" placeholder="Password" required minlength="6"><input name="ph" type="tel" placeholder="GPay number"><input name="upi" placeholder="UPI ID"><label class="m">Payment QR photo<input name="img" type="file" accept="image/*"></label><div id="dec" hidden></div><button>Add Boy</button></form></div>`+D.boys.map(b=>`<div class="c"><b>${esc(b.name)}</b><div class="m">${b.id}, password: ${esc(b.pw)}<br>Experience: ${exp(b)}<br>${b.log.slice(-2).map(esc).join('<br>')}</div><button class="o" onclick="kick('${b.id}')">Kick</button></div>`).join('')}
+  if(tab===1){h+=`<div class="c"><form onsubmit="addBoy(event)"><input name="nm" placeholder="Boy name" required><input name="pw" placeholder="Password" required minlength="6"><input name="ph" type="tel" placeholder="GPay number"><input name="upi" placeholder="UPI ID"><label class="m">Payment QR photo<input name="img" type="file" accept="image/*"></label><div id="dec" hidden></div><button>Add Boy</button></form></div><input type="search" placeholder="Search Boy ID" value="${esc(q)}" oninput="searchBoy(this.value)" style="margin-bottom:12px">`+D.boys.map(b=>`<div class="c boy" data-k="${esc((b.id+' '+b.name).toLowerCase())}" ${b.id.toLowerCase().includes(q)||b.name.toLowerCase().includes(q)?'':'hidden'}><b>${esc(b.name)}</b><div class="m">${b.id}, password: ${esc(b.pw)}<br>Experience: ${exp(b)}<br>${b.log.slice(-2).map(esc).join('<br>')}</div><button class="o" onclick="kick('${b.id}')">Kick</button></div>`).join('')}
   if(tab===2){h+=D.works.map(w=>`<div class="c">${info(w)}${w.ids.map(id=>{const b=D.boys.find(x=>x.id===id);return `<div class="r"><span>${esc(b.name)} (${id})</span><button class="o" onclick="drop(${w.id},'${id}')">Remove</button></div>`}).join('')}<button onclick="pay=pay===${w.id}?0:${w.id};draw()">Payment</button>${pay===w.id?payList(w):''}<button class="o" onclick="delWork(${w.id})">Delete Work</button></div>`).join('')||'<p>No works yet. Create one in Add Work.</p>'}
  }else{
   const b=D.boys.find(x=>x.id===me);
@@ -211,6 +222,13 @@ window.addWork=async e=>{const f=new FormData(e.target),place=f.get('place'),tim
   const t=await r.text();msg=r.ok&&!t.includes('"errors"')?'Work added. Notification sent.':'Work added, but notification failed: '+r.status+' '+t.slice(0,120)}
  catch(x){msg='Work added, but notification failed: '+x.message}
  refresh()};
+window.saveSet=async e=>{e.preventDefault();const f=e.target,b=D.boys.find(x=>x.id===D.me),file=f.img.files[0],btn=f.querySelector('button');btn.disabled=true;
+ const up={ph:f.ph.value.trim(),upi:f.upi.value.trim(),img:b.img||'',link:b.link||''};
+ if(up.upi!==(b.upi||''))up.link='';
+ try{if(file){up.img=await photo(file);up.link='';try{const t=await new Html5Qrcode('dec').scanFile(file,false);if(t.startsWith('upi://'))up.link=t}catch(x){}}
+  await F.updateDoc(F.doc(db,'boys',auth.currentUser.uid),up);$('sm').textContent='Saved.'}
+ catch(x){$('sm').textContent='Could not save: '+(x.code||x.message)}
+ btn.disabled=false};
 D=fresh();draw();
 </script>
 </body>
