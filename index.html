@@ -51,6 +51,13 @@ button.o,a.o{border-color:#8886;box-shadow:none}
 nav{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:436px;margin:auto;padding:6px;gap:4px;background:#111;border:1px solid #333;border-radius:999px}
 nav button,nav button.o{border:0;box-shadow:none;background:var(--peach);color:#111;font-size:12px;padding:11px 2px}
 nav button.o{background:transparent;color:#ddd}
+nav[hidden]{display:none}
+.lg{position:fixed;inset:0;z-index:6;overflow:auto;background:#fff;color:#111;color-scheme:light;padding:calc(24px + env(safe-area-inset-top,0px)) 24px 24px}
+.lg .box{max-width:380px;margin:auto}.lg svg{width:100%;max-height:200px}.lg h2{font-size:30px;margin:16px 0 0}.lg p{color:#555;margin:4px 0 12px}
+.lg input{background:#f2f2f2;color:#111;border:0;border-radius:14px;padding:15px}
+.lg button{background:#111;color:#fff;border-radius:999px;margin-top:16px;padding:14px}
+.lg .pw{position:relative}.lg .pw button{position:absolute;right:6px;top:8px;width:44px;margin:0;padding:12px 0;background:none;box-shadow:none;color:#111}
+.lg .sw{text-align:center;font-size:14px;margin-top:20px}.lg .sw a{color:#111;font-weight:600}
 </style>
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script>
@@ -98,8 +105,7 @@ const loc=w=>`<a class="b o" target="_blank" rel="noopener" href="${esc(/^https?
 function draw(){
  stopScan();
  const me=D.me,v=$('v'),n=$('n');
- if(!me){n.hidden=true;
-  v.innerHTML=`<h1>Zaak Boys</h1><button onclick="login('boy')">Boy Login</button><button class="o adm" onclick="login('admin')">Admin Login</button>`;return}
+ if(!me)return login('boy');
  n.hidden=false;
  const names=me==='admin'?['Add Work','Boys','Work Boys','In / Out']:['Home','Work','Profile','My Payments'];
  n.innerHTML=names.map((x,i)=>`<button class="${i===tab?'':'o'}" onclick="go(${i})">${x}</button>`).join('');
@@ -123,8 +129,14 @@ function draw(){
  if($('qr')){if(window.QRCode)new QRCode($('qr'),{text:me,width:180,height:180});else $('qr').textContent=me}
 }
 function login(role){
- const first=role==='admin'&&!D.admin;
- $('v').innerHTML=`<h1>${role==='admin'?'Admin':'Boy'} Login</h1>${first?'<p>First time here? Set your admin email and a new password.</p>':''}<form onsubmit="check(event,'${role}')"><input name="u" ${role==='admin'?'type="email" placeholder="Email"':'placeholder="Boy ID"'} required><input name="p" type="password" placeholder="Password" required><button>Login</button></form><p id="er"></p><button class="o" onclick="draw()">Back</button>`;
+ const ad=role==='admin';$('n').hidden=true;
+ $('v').innerHTML=`<div class="lg"><div class="box">
+<svg viewBox="0 0 240 150" aria-hidden="true"><circle cx="120" cy="75" r="72" fill="#eee"/><rect x="88" y="14" width="64" height="122" rx="12" fill="#fff" stroke="#111" stroke-width="5"/><path d="M120 36l18 7v13c0 12-8 20-18 24-10-4-18-12-18-24V43z" fill="#111"/><path d="M112 57l6 6 11-12" fill="none" stroke="#fff" stroke-width="4"/><g fill="#111"><circle cx="106" cy="100" r="4"/><circle cx="120" cy="100" r="4"/><circle cx="134" cy="100" r="4"/><rect x="103" y="114" width="34" height="8" rx="4"/></g></svg>
+<h2>${ad?'Admin Login':'Login'}</h2><p>Please sign in to continue.</p>
+<form onsubmit="check(event,'${role}')"><input name="u" ${ad?'type="email" placeholder="Email"':'placeholder="Boy ID" autocapitalize="characters"'} autocomplete="username" required>
+<div class="pw"><input name="p" type="password" placeholder="Password" autocomplete="current-password" required><button type="button" aria-label="Show password" onclick="const i=this.previousElementSibling;i.type=i.type==='password'?'text':'password'">👁</button></div>
+<button>Sign In</button></form><p id="er"></p>
+<p class="sw">${ad?'Are you a boy?':'Are you the admin?'} <a href="#" onclick="login('${ad?'boy':'admin'}');return false">${ad?'Boy Login':'Admin Login'}</a></p></div></div>`;
 }
 function check(e,role){e.preventDefault();const f=e.target,u=f.u.value.trim(),p=f.p.value;
  if(role==='admin'){if(!D.admin)D.admin={email:u,pw:p};if(D.admin.email!==u||D.admin.pw!==p)return $('er').textContent='Incorrect email or password.';D.me='admin'}
