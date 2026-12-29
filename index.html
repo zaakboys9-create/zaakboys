@@ -61,6 +61,7 @@ nav[hidden]{display:none}
 .lg button{background:#111;color:#fff;border-radius:999px;margin-top:16px;padding:14px}
 .lg .pw{position:relative}.lg .pw button{position:absolute;right:6px;top:8px;width:44px;margin:0;padding:12px 0;background:none;box-shadow:none;color:#111}
 .lg .sw{text-align:center;font-size:14px;margin-top:20px}.lg .sw a{color:#111;font-weight:600}
+h1{padding-left:48px;padding-right:48px}
 </style>
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script>
@@ -96,23 +97,71 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 let msg='',sel=0,pay=0,q='';
 function searchBoy(v){q=v.trim().toLowerCase();document.querySelectorAll('.boy').forEach(c=>c.hidden=!c.dataset.k.includes(q))}
 function openSet(){const b=D.boys.find(x=>x.id===D.me);if(!b)return;const d=$('drawer');d.hidden=false;
- d.innerHTML=`<button class="o" onclick="this.parentNode.hidden=true">Close</button><div style="text-align:center"><div id="sqr" style="background:#fff;padding:8px;width:116px;margin:12px auto"></div><b>Boy ID: ${b.id}</b></div>
+ d.innerHTML=`<button class="o" onclick="this.parentNode.hidden=true">Close</button><div style="text-align:center"><div id="sqr" style="background:#fff;padding:8px;width:116px;margin:12px auto"></div><b>ID: ${b.id}</b></div>
 <form onsubmit="saveSet(event)"><label class="m">GPay number<input name="ph" type="tel" value="${esc(b.ph||'')}"></label><label class="m">UPI ID<input name="upi" value="${esc(b.upi||'')}"></label><label class="m">Scanner photo<input name="img" type="file" accept="image/*"></label>${b.img?`<img src="${b.img}" alt="Your payment QR" style="width:110px;display:block;margin:8px auto">`:''}<button>Save</button></form><p id="sm"></p><div id="dec" hidden></div>`;
  if(window.QRCode)new QRCode($('sqr'),{text:b.id,width:100,height:100})}
 const exp=b=>new Set([...(b.hist||[]),...D.works.filter(w=>w.ids.includes(b.id)).map(w=>w.id)]).size;
 function setPaid(i,id,v){const w=D.works.find(x=>x.id===i);w.paid={...w.paid,[id]:v};save()}
-const rec=(w,id)=>({place:w.place,time:w.time,wage:w.wage,paid:!!(w.paid||{})[id]});
+const rec=(w,id)=>({place:w.place,time:w.time,wage:w.wage,adj:adjOf(w,id),total:total(w,id),paid:!!(w.paid||{})[id]});
 function copy(el,t){navigator.clipboard.writeText(t).then(()=>el.textContent='Copied').catch(()=>el.textContent='Hold the text to copy')}
 function row(label,val){return val?`<div class="r"><span>${label}: ${esc(val)}</span><button class="o" style="flex:0 0 70px" data-v="${esc(val)}" onclick="copy(this,this.dataset.v)">Copy</button></div>`:''}
 function payList(w){return w.ids.map(id=>{const b=D.boys.find(x=>x.id===id),link=b.link||(b.upi?'upi://pay?pa='+encodeURIComponent(b.upi)+'&pn='+encodeURIComponent(b.name)+'&cu=INR':'');
  const pic=b.img?`<img src="${b.img}" alt="Payment QR of ${esc(b.name)}" style="width:160px;display:block;margin:8px auto">`:'';
- return `<div class="c"><b>${esc(b.name)}</b><div class="m">Pay: ₹${esc(w.wage)}</div><label style="display:block"><input type="checkbox" style="width:20px;height:20px;vertical-align:middle" ${(w.paid||{})[id]?'checked':''} onchange="setPaid(${w.id},'${id}',this.checked)"> Admin payment</label>${row('GPay',b.ph)}${row('UPI',b.upi)}${link?`<a href="${esc(link)}" target="_blank">${pic}</a><a class="b" href="${esc(link)}" target="_blank">Pay with UPI app</a>`:pic}</div>`}).join('')||'<p>No boys in this work.</p>'}
-async function photo(file){const i=await createImageBitmap(file),k=Math.min(1,500/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.85)}
+ return `<div class="c"><b>${esc(b.name)}</b><div class="m">Pay: ₹${total(w,id)}</div><label style="display:block"><input type="checkbox" style="width:20px;height:20px;vertical-align:middle" ${(w.paid||{})[id]?'checked':''} onchange="setPaid(${w.id},'${id}',this.checked)"> Admin payment</label>${row('GPay',b.ph)}${row('UPI',b.upi)}${link?`<a href="${esc(link)}" target="_blank">${pic}</a><a class="b" href="${esc(link)}" target="_blank">Pay with UPI app</a>`:pic}</div>`}).join('')||'<p>No boys in this work.</p>'}
+async function photo(file,max=500){const i=await createImageBitmap(file),k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.85)}
 function go(t){tab=t;msg='';draw()}
 function stopScan(){if(scan){const s=scan;scan=null;s.stop().catch(()=>{})}}
 function info(w){return `<b>${esc(w.place)}</b><div>Pay: ₹${esc(w.wage)}</div><div class="m">Reporting time: ${esc(w.time.replace('T',' '))}<br>Spots filled: ${w.ids.length}/${w.need}</div>`}
 const loc=w=>`<a class="b o" target="_blank" rel="noopener" href="${esc(/^https?:/.test(w.loc)?w.loc:'https://maps.google.com/?q='+encodeURIComponent(w.loc))}">Location</a>`;
+let R='boy';
+const NAME={boy:'Boy',captain:'Captain',host:'Hosting'},PRE={boy:'ZB',captain:'ZC',host:'ZH'},roleOf=x=>x.role||'boy';
+function page(i){tab=i?1:0;if(i)R=['boy','captain','host'][i-1];msg='';q='';draw()}
+function sub(t){$('drawer').hidden=true;tab=t;msg='';draw()}
+function openMenu(){const d=$('drawer'),n=NAME[R];d.hidden=false;d.innerHTML=`<button class="o" onclick="this.parentNode.hidden=true">Close</button><button onclick="sub(1)">Add ${n}</button><button onclick="sub(2)">Work ${n}</button><button onclick="sub(3)">In / Out</button><button onclick="sub(4)">Fine / Bonus / TA / DA</button>`}
 function draw(){
+ const me=D.me,admin=me==='admin';
+ if(!me)return render();
+ if(!admin)R=roleOf(D.boys.find(x=>x.id===me)||{});
+ const works=D.works,boys=D.boys;D.works=works.filter(w=>roleOf(w)===R);D.boys=boys.filter(b=>roleOf(b)===R);
+ try{render()}finally{D.works=works;D.boys=boys}
+ const v=$('v'),g=$('gear'),n=NAME[R],set=(c,k,t)=>{const e=v.querySelector(c);if(e)e[k]=t};
+ g.textContent=admin?'\u2630':'\u2699\ufe0f';g.onclick=admin?openMenu:openSet;
+ if(admin){g.hidden=!tab;
+  const cur=tab?{boy:1,captain:2,host:3}[R]:0;
+  $('n').innerHTML=['Add Work','Boys','Captain','Hosting'].map((x,i)=>`<button class="${i===cur?'':'o'}" onclick="page(${i})">${x}</button>`).join('');
+  set('h1','textContent',['Add Work',n,'Work '+n,n+' In / Out'][tab]);
+  if(!tab){const h=v.querySelector('h1');if(h)h.insertAdjacentHTML('afterend','<p class="m">Work for:</p><div class="r" style="margin-bottom:12px">'+Object.keys(NAME).map(k=>`<button class="${k===R?'':'o'}" onclick="R='${k}';msg='';draw()">${NAME[k]}</button>`).join('')+'</div>')}
+  set('[name=nm]','placeholder',n+' name');set('[name=need]','placeholder','Required '+n.toLowerCase());
+  set('form[onsubmit="addBoy(event)"] button','textContent','Add '+n);
+  set('[type=search]','placeholder','Search '+n+' ID');set('#mid','placeholder','Or enter '+n+' ID');
+ }else{const e=$('qr');if(e&&e.parentNode)e.parentNode.querySelectorAll('div').forEach(d=>{if(d.textContent.startsWith('Boy ID:'))d.textContent=n+' ID: '+me})}
+ if(!admin&&R==='captain')$('n').insertAdjacentHTML('beforeend',`<button class="${tab===4?'':'o'}" onclick="go(4)">In / Out</button>`);
+ if(tab===4)extra();
+}
+let capSave=()=>{};
+const face=b=>b.face?`<img src="${b.face}" alt="Photo of ${esc(b.name)}" style="width:56px;height:56px;border-radius:50%;object-fit:cover;float:right">`:'';
+async function setFace(id,inp){const f=inp.files[0];if(!f)return;try{const u=await photo(f,200);D.boys.find(x=>x.id===id).face=u;save();msg='Photo saved.'}catch(e){msg='Could not read the photo.'}draw()}
+const adjOf=(w,id)=>(w.adj||{})[id]||[],total=(w,id)=>adjOf(w,id).reduce((a,x)=>a+(x.t==='Fine'?-x.a:x.a),+w.wage);
+const myWorks=()=>D.works.filter(w=>roleOf(w)===(D.me==='admin'?R:'boy'));
+function keep(){D.me==='admin'?save():0}
+function addAdj(e){e.preventDefault();const f=e.target,w=D.works.find(x=>x.id===+f.w.value),id=f.b.value;if(!w||!id)return;
+ w.adj={...w.adj,[id]:[...adjOf(w,id),{t:f.t.value,a:+f.a.value}]};D.me==='admin'?save():capSave(w);msg=f.t.value+' ₹'+f.a.value+' added for '+id;draw()}
+function delAdj(i,id,k){const w=D.works.find(x=>x.id===i);w.adj={...w.adj,[id]:adjOf(w,id).filter((_,n)=>n!==k)};D.me==='admin'?save():capSave(w);draw()}
+function capMark(t){const id=t.trim().toUpperCase(),w=D.works.find(x=>x.id===+$('wk').value);
+ if(!w||!w.ids.includes(id)){msg=id+' has not taken this work.';return draw()}
+ const c=(w.scans||{})[id]||0;if(c>=2){msg=id+': QR code expired for this work.';return draw()}
+ w.scans={...w.scans,[id]:c+1};w.times={...w.times,[id]:[...((w.times||{})[id]||[]),new Date().toLocaleString('en-IN')]};capSave(w);msg=id+(c?': OUT':': IN');draw()}
+function extra(){
+ const admin=D.me==='admin',list=myWorks(),w=list.find(x=>x.id===sel)||list[0],who=id=>{const b=D.boys.find(x=>x.id===id);return b?esc(b.name)+' ('+id+')':id};
+ const pick=`<select id="wk" name="w" aria-label="Work" onchange="sel=+this.value;draw()">${list.map(x=>`<option value="${x.id}" ${x===w?'selected':''}>${esc(x.place)}, ${esc(x.time.replace('T',' '))}</option>`).join('')}</select>`;
+ let h=`<h1>${admin?'Fine / Bonus':'In / Out'}</h1>`+(msg?`<div class="c">${esc(msg)}</div>`:'');
+ if(!w&&admin){$('v').innerHTML=h+'<p>No works yet.</p>';return}
+ if(!admin)h+=`<div class="c"><b>QR Scanner</b><form onsubmit="return false">${pick}</form><div id="cam"></div><button onclick="camera()">Scan QR (live)</button><label class="m">Or take a photo of the QR<input type="file" accept="image/*" capture="environment" onchange="snap(this)"></label><div id="dec" hidden></div><input id="mid" placeholder="Or enter Boy ID"><button onclick="capMark($('mid').value)">In / Out</button></div>`;
+ if(w)h+=`<div class="c"><form onsubmit="addAdj(event)">${admin?pick:`<input type="hidden" name="w" value="${w&&w.id}">`}<select name="b" aria-label="Person" required>${w.ids.map(id=>`<option value="${id}">${who(id)}</option>`).join('')}</select><select name="t" aria-label="Type"><option>Fine</option><option>Bonus</option><option>TA</option><option>DA</option></select><input name="a" type="number" min="1" placeholder="Amount (₹)" required><button>Add</button></form></div>`;
+ if(w)h+=w.ids.map(id=>`<div class="c"><b>${who(id)}</b><div class="m">IN/OUT: ${esc(((w.times||{})[id]||[]).join(' / ')||'-')}</div>${adjOf(w,id).map((x,k)=>`<div class="r"><span>${x.t}: ₹${x.a}</span><button class="o" onclick="delAdj(${w.id},'${id}',${k})">Remove</button></div>`).join('')}<div>Total: ₹${total(w,id)}</div></div>`).join('');
+ if(!admin)h+='<h1 style="font-size:20px;margin-top:24px">Work History</h1>'+(list.map(x=>`<div class="c"><b>${esc(x.place)}</b><div class="m">${esc(x.time.replace('T',' '))}</div>${x.ids.map(id=>{const t=(x.times||{})[id]||[];return `<div><b>${id}</b><br>IN: ${esc(t[0]||'-')}<br>OUT: ${esc(t[1]||'-')}</div>`}).join('')||'<p>No boys yet.</p>'}</div>`).join('')||'<p>No works yet.</p>');
+ $('v').innerHTML=h}
+function render(){
  stopScan();
  const me=D.me,v=$('v'),n=$('n');
  $('gear').hidden=!me||me==='admin';if($('gear').hidden)$('drawer').hidden=true;
@@ -127,14 +176,14 @@ function draw(){
   h+='<h1 style="font-size:20px;margin-top:24px">Work History</h1>'+(D.works.map(w=>`<div class="c"><b>${esc(w.place)}</b><div class="m">${esc(w.time.replace('T',' '))}</div>${w.ids.map(id=>{const x=D.boys.find(y=>y.id===id);if(!x)return '';const t=(w.times||{})[id]||[],c=(w.scans||{})[id]||0;
  const at=(n,k)=>t[n]||((x.log||[]).find(l=>l.startsWith(w.place+': '+k+' '))||'').slice((w.place+': '+k+' ').length)||(c>n?'Marked':'-');
  return `<div style="border-top:1px solid #0003;margin-top:8px;padding-top:8px"><b>${esc(x.name)}</b> (${id})<div>IN: ${esc(at(0,'IN'))}</div><div>OUT: ${esc(at(1,'OUT'))}</div></div>`}).join('')||'<p>No boys yet.</p>'}</div>`).join('')||'<p>No works yet.</p>')}
-  if(tab===1){h+=`<div class="c"><form onsubmit="addBoy(event)"><input name="nm" placeholder="Boy name" required><input name="pw" placeholder="Password" required minlength="6"><input name="ph" type="tel" placeholder="GPay number"><input name="upi" placeholder="UPI ID"><label class="m">Payment QR photo<input name="img" type="file" accept="image/*"></label><div id="dec" hidden></div><button>Add Boy</button></form></div><input type="search" placeholder="Search Boy ID" value="${esc(q)}" oninput="searchBoy(this.value)" style="margin-bottom:12px">`+D.boys.map(b=>`<div class="c boy" data-k="${esc((b.id+' '+b.name).toLowerCase())}" ${b.id.toLowerCase().includes(q)||b.name.toLowerCase().includes(q)?'':'hidden'}><b>${esc(b.name)}</b><div class="m">${b.id}, password: ${esc(b.pw)}<br>Experience: ${exp(b)}<br>${b.log.slice(-2).map(esc).join('<br>')}</div><button class="o" onclick="kick('${b.id}')">Kick</button></div>`).join('')}
+  if(tab===1){h+=`<div class="c"><form onsubmit="addBoy(event)"><input name="nm" placeholder="Boy name" required><input name="pw" placeholder="Password" required minlength="6"><input name="ph" type="tel" placeholder="GPay number"><input name="upi" placeholder="UPI ID"><label class="m">Live photo<input name="face" type="file" accept="image/*" capture="environment"></label><label class="m">Payment QR photo<input name="img" type="file" accept="image/*"></label><div id="dec" hidden></div><button>Add Boy</button></form></div><input type="search" placeholder="Search Boy ID" value="${esc(q)}" oninput="searchBoy(this.value)" style="margin-bottom:12px">`+D.boys.map(b=>`<div class="c boy" data-k="${esc((b.id+' '+b.name).toLowerCase())}" ${b.id.toLowerCase().includes(q)||b.name.toLowerCase().includes(q)?'':'hidden'}>${face(b)}<b>${esc(b.name)}</b><div class="m">${b.id}, password: ${esc(b.pw)}<br>Experience: ${exp(b)}<br>${b.log.slice(-2).map(esc).join('<br>')}</div><button class="o" onclick="kick('${b.id}')">Kick</button><label class="m" style="display:block">Take / change photo<input type="file" accept="image/*" capture="environment" onchange="setFace('${b.id}',this)"></label></div>`).join('')}
   if(tab===2){h+=D.works.map(w=>`<div class="c">${info(w)}${w.ids.map(id=>{const b=D.boys.find(x=>x.id===id);return `<div class="r"><span>${esc(b.name)} (${id})</span><button class="o" onclick="drop(${w.id},'${id}')">Remove</button></div>`}).join('')}<button onclick="pay=pay===${w.id}?0:${w.id};draw()">Payment</button>${pay===w.id?payList(w):''}<button class="o" onclick="delWork(${w.id})">Delete Work</button></div>`).join('')||'<p>No works yet. Create one in Add Work.</p>'}
  }else{
   const b=D.boys.find(x=>x.id===me);
   if(tab===0){h+=D.works.filter(w=>!w.ids.includes(me)).map(w=>{const full=w.ids.length>=w.need;return `<div class="c">${info(w)}<button ${full?'disabled':''} onclick="take(${w.id})">${full?'Closed':'Add Work'}</button></div>`}).join('')||'<p>No new works right now.</p>'}
   if(tab===1){h+=D.works.filter(w=>w.ids.includes(me)).map(w=>`<div class="c">${info(w)}${(w.scans||{})[me]>=2?'<p><b>QR code expired</b></p>':''}<div class="r"><a class="b" href="mailto:${esc(D.admin.email)}">Contact Admin</a>${loc(w)}</div></div>`).join('')||'<p>You have not taken any work yet. Pick one from Home.</p>'}
-  if(tab===3){h+=[...D.works.filter(w=>w.ids.includes(me)).map(w=>rec(w,me)),...(b.past||[])].map(p=>`<div class="c"><b>${esc(p.place)}</b><div class="m">${esc(p.time.split('T')[0])}</div><div>₹${esc(p.wage)}</div><b>${p.paid?'✓ Payment':'Unpayment'}</b></div>`).join('')||'<p>No payments yet.</p>'}
-  if(tab===2){h+=`<div class="c mid"><div id="qr"></div><b>${esc(b.name)}</b><div>Boy ID: ${b.id}</div><div>GPay: ${esc(b.ph||'Not added')}</div><div>Experience: ${exp(b)}</div></div><button class="o" onclick="logout()">Logout</button>`}
+  if(tab===3){h+=[...D.works.filter(w=>w.ids.includes(me)).map(w=>rec(w,me)),...(b.past||[])].map(p=>`<div class="c"><b>${esc(p.place)}</b><div class="m">${esc(p.time.split('T')[0])}</div><div>Wage: ₹${esc(p.wage)}</div>${(p.adj||[]).map(x=>`<div>${x.t}: ${x.t==='Fine'?'-':'+'}₹${x.a}</div>`).join('')}<div><b>Total: ₹${p.total??p.wage}</b></div><b>${p.paid?'✓ Payment':'Unpayment'}</b></div>`).join('')||'<p>No payments yet.</p>'}
+  if(tab===2){h+=`<div class="c mid">${face(b)}<div id="qr"></div><b>${esc(b.name)}</b><div>Boy ID: ${b.id}</div><div>GPay: ${esc(b.ph||'Not added')}</div><div>Experience: ${exp(b)}</div></div><button class="o" onclick="logout()">Logout</button>`}
  }
  v.innerHTML=h;
  if($('qr')){if(window.QRCode)new QRCode($('qr'),{text:me,width:180,height:180});else $('qr').textContent=me}
@@ -143,27 +192,27 @@ function login(role){
  const ad=role==='admin';$('n').hidden=true;
  $('v').innerHTML=`<div class="lg"><div class="box">
 <svg viewBox="0 0 240 150" aria-hidden="true"><circle cx="120" cy="75" r="72" fill="#eee"/><rect x="88" y="14" width="64" height="122" rx="12" fill="#fff" stroke="#111" stroke-width="5"/><path d="M120 36l18 7v13c0 12-8 20-18 24-10-4-18-12-18-24V43z" fill="#111"/><path d="M112 57l6 6 11-12" fill="none" stroke="#fff" stroke-width="4"/><g fill="#111"><circle cx="106" cy="100" r="4"/><circle cx="120" cy="100" r="4"/><circle cx="134" cy="100" r="4"/><rect x="103" y="114" width="34" height="8" rx="4"/></g></svg>
-<h2>${ad?'Admin Login':'Login'}</h2><p>Please sign in to continue.</p>
-<form onsubmit="check(event,'${role}')"><input name="u" ${ad?'type="email" placeholder="Email"':'placeholder="Boy ID" autocapitalize="characters"'} autocomplete="username" required>
+<h2>${ad?'Admin Login':NAME[role]+' Login'}</h2><p>Please sign in to continue.</p>
+<form onsubmit="check(event,'${role}')"><input name="u" ${ad?'type="email" placeholder="Email"':'placeholder="${NAME[role]} ID" autocapitalize="characters"'} autocomplete="username" required>
 <div class="pw"><input name="p" type="password" placeholder="Password" autocomplete="current-password" required><button type="button" aria-label="Show password" onclick="const i=this.previousElementSibling;i.type=i.type==='password'?'text':'password'">👁</button></div>
 <button>Sign In</button></form><p id="er"></p>
-<p class="sw">${ad?'Are you a boy?':'Are you the admin?'} <a href="#" onclick="login('${ad?'boy':'admin'}');return false">${ad?'Boy Login':'Admin Login'}</a></p></div></div>`;
+<p class="sw">${[['boy','Are you a boy?'],['captain','Are you captain?'],['host','Are you hosting?'],['admin','Are you the admin?']].filter(x=>x[0]!==role).map(x=>`<a href="#" style="display:block;padding:6px" onclick="login('${x[0]}');return false">${x[1]}</a>`).join('')}</p></div></div>`;
 }
 function check(e,role){e.preventDefault();const f=e.target,u=f.u.value.trim(),p=f.p.value;
  if(role==='admin'){if(!D.admin)D.admin={email:u,pw:p};if(D.admin.email!==u||D.admin.pw!==p)return $('er').textContent='Incorrect email or password.';D.me='admin'}
  else{const b=D.boys.find(x=>x.id===u.toUpperCase()&&x.pw===p);if(!b)return $('er').textContent='Incorrect Boy ID or password.';D.me=b.id}
  save();go(0)}
 function logout(){D.me=null;save();go(0)}
-function addWork(e){e.preventDefault();D.works.unshift({...Object.fromEntries(new FormData(e.target)),id:Date.now(),ids:[]});save();msg='Work added.';draw()}
-async function addBoy(e){e.preventDefault();const f=e.target,file=f.img.files[0];let img='',link='';
+function addWork(e){e.preventDefault();D.works.unshift({...Object.fromEntries(new FormData(e.target)),id:Date.now(),ids:[],role:R});save();msg='Work added.';draw()}
+async function addBoy(e){e.preventDefault();const f=e.target,file=f.img.files[0];let img='',link='',face='';try{if(f.face&&f.face.files[0])face=await photo(f.face.files[0],200)}catch(x){}
  if(file){try{img=await photo(file)}catch(x){}try{const t=await new Html5Qrcode('dec').scanFile(file,false);if(t.startsWith('upi://'))link=t}catch(x){}}
- D.seq=(D.seq||100)+1;const id='ZB'+D.seq;D.boys.push({id,name:f.nm.value,pw:f.pw.value,ph:f.ph.value.trim(),upi:f.upi.value.trim(),img,link,log:[]});save();msg=`${f.nm.value} added. Boy ID: ${id}`;draw()}
+ const P=PRE[R],id=P+(Math.max(100,...D.boys.filter(b=>b.id.startsWith(P)).map(b=>+b.id.slice(2)))+1);D.boys.push({id,role:R,name:f.nm.value,pw:f.pw.value,ph:f.ph.value.trim(),upi:f.upi.value.trim(),img,link,face,log:[]});save();msg=`${f.nm.value} added. ID: ${id}`;draw()}
 function take(i){const w=D.works.find(x=>x.id===i);if(w.ids.length<w.need&&!w.ids.includes(D.me))w.ids.push(D.me);save();draw()}
 function drop(i,id){const w=D.works.find(x=>x.id===i);w.ids=w.ids.filter(x=>x!==id);save();draw()}
 function sure(t){if(event.target.dataset.ok)return true;event.target.dataset.ok=1;event.target.textContent=t;return false}
 function kick(id){if(!sure('Tap again to confirm'))return;D.boys=D.boys.filter(b=>b.id!==id);D.works.forEach(w=>w.ids=w.ids.filter(x=>x!==id));save();draw()}
 function delWork(i){if(!sure('Tap again to confirm'))return;D.boys.forEach(b=>{if(D.works.some(w=>w.id===i&&w.ids.includes(b.id))){b.hist=[...(b.hist||[]),i];b.past=[...(b.past||[]),rec(D.works.find(w=>w.id===i),b.id)]}});D.works=D.works.filter(w=>w.id!==i);save();draw()}
-function mark(t){const b=D.boys.find(x=>x.id===t.trim().toUpperCase());
+function mark(t){if(D.me!=='admin')return capMark(t);const b=D.boys.find(x=>x.id===t.trim().toUpperCase());
  if(!b){msg='Boy ID not found.';return draw()}
  const w=D.works.find(x=>x.id===+$('wk').value);
  if(!w||!w.ids.includes(b.id)){msg=b.name+' has not taken this work.';return draw()}
@@ -208,16 +257,16 @@ window.check=(e,role)=>{e.preventDefault();const f=e.target,u=f.u.value.trim();
 window.logout=()=>A.signOut(auth);
 window.take=i=>F.updateDoc(F.doc(db,'works',String(i)),{ids:F.arrayUnion(D.me)}).catch(()=>{msg='Could not take this work. It may be full.';draw()});
 window.addBoy=async e=>{e.preventDefault();const f=e.target,file=f.img.files[0],btn=f.querySelector('button');btn.disabled=true;
- let img='',link='';
+ let img='',link='',face='';try{if(f.face&&f.face.files[0])face=await photo(f.face.files[0],200)}catch(x){}
  if(file){try{img=await photo(file)}catch(x){}try{const t=await new Html5Qrcode('dec').scanFile(file,false);if(t.startsWith('upi://'))link=t}catch(x){}}
- let n=Math.max(100,...D.boys.map(b=>+b.id.slice(2)))+1;
- for(;;n++){const id='ZB'+n;
+ const P=PRE[R],role=R;let n=Math.max(100,...D.boys.filter(b=>b.id.startsWith(P)).map(b=>+b.id.slice(2)))+1;
+ for(;;n++){const id=P+n;
   try{const c=await A.createUserWithEmailAndPassword(maker,mail(id),f.pw.value);
-   await F.setDoc(F.doc(db,'boys',c.user.uid),{id,name:f.nm.value,pw:f.pw.value,ph:f.ph.value.trim(),upi:f.upi.value.trim(),img,link,log:[]});
-   await A.signOut(maker);msg=f.nm.value+' added. Boy ID: '+id;return draw()}
+   await F.setDoc(F.doc(db,'boys',c.user.uid),{id,role,name:f.nm.value,pw:f.pw.value,ph:f.ph.value.trim(),upi:f.upi.value.trim(),img,link,face,log:[]});
+   await A.signOut(maker);msg=f.nm.value+' added. ID: '+id;return draw()}
   catch(x){if(x.code!=='auth/email-already-in-use')return fail(x)}}};
 const add=addWork;
-window.addWork=async e=>{const f=new FormData(e.target),place=f.get('place'),time=f.get('time');add(e);
+window.addWork=async e=>{const f=new FormData(e.target),place=({captain:'Captain: ',host:'Hosting: '}[R]||'')+f.get('place'),time=f.get('time');add(e);
  try{const r=await fetch('https://zaak-push.zaakboys9.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:await auth.currentUser.getIdToken(),place,time})});
   const t=await r.text();msg=r.ok&&!t.includes('"errors"')?'Work added. Notification sent.':'Work added, but notification failed: '+r.status+' '+t.slice(0,120)}
  catch(x){msg='Work added, but notification failed: '+x.message}
@@ -229,6 +278,7 @@ window.saveSet=async e=>{e.preventDefault();const f=e.target,b=D.boys.find(x=>x.
   await F.updateDoc(F.doc(db,'boys',auth.currentUser.uid),up);$('sm').textContent='Saved.'}
  catch(x){$('sm').textContent='Could not save: '+(x.code||x.message)}
  btn.disabled=false};
+capSave=w=>F.updateDoc(F.doc(db,'works',String(w.id)),{scans:w.scans||{},times:w.times||{},adj:w.adj||{}}).catch(fail);
 D=fresh();draw();
 </script>
 </body>
