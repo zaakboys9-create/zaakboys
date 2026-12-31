@@ -139,6 +139,7 @@ function draw(){
  if(tab===4)extra();
 }
 let capSave=()=>{};
+const busy=w=>D.works.some(x=>x.id!==w.id&&x.ids.includes(D.me)&&x.time.slice(0,10)===w.time.slice(0,10));
 const face=b=>b.face?`<img src="${b.face}" alt="Photo of ${esc(b.name)}" style="width:56px;height:56px;border-radius:50%;object-fit:cover;float:right">`:'';
 async function setFace(id,inp){const f=inp.files[0];if(!f)return;try{const u=await photo(f,200);D.boys.find(x=>x.id===id).face=u;save();msg='Photo saved.'}catch(e){msg='Could not read the photo.'}draw()}
 const adjOf=(w,id)=>(w.adj||{})[id]||[],total=(w,id)=>adjOf(w,id).reduce((a,x)=>a+(x.t==='Fine'?-x.a:x.a),+w.wage);
@@ -180,7 +181,7 @@ function render(){
   if(tab===2){h+=D.works.map(w=>`<div class="c">${info(w)}${w.ids.map(id=>{const b=D.boys.find(x=>x.id===id);return `<div class="r"><span>${esc(b.name)} (${id})</span><button class="o" onclick="drop(${w.id},'${id}')">Remove</button></div>`}).join('')}<button onclick="pay=pay===${w.id}?0:${w.id};draw()">Payment</button>${pay===w.id?payList(w):''}<button class="o" onclick="delWork(${w.id})">Delete Work</button></div>`).join('')||'<p>No works yet. Create one in Add Work.</p>'}
  }else{
   const b=D.boys.find(x=>x.id===me);
-  if(tab===0){h+=D.works.filter(w=>!w.ids.includes(me)).map(w=>{const full=w.ids.length>=w.need;return `<div class="c">${info(w)}<button ${full?'disabled':''} onclick="take(${w.id})">${full?'Closed':'Add Work'}</button></div>`}).join('')||'<p>No new works right now.</p>'}
+  if(tab===0){h+=D.works.filter(w=>!w.ids.includes(me)).map(w=>{const full=w.ids.length>=w.need;return `<div class="c">${info(w)}<button ${full||busy(w)?'disabled':''} onclick="take(${w.id})">${full?'Closed':busy(w)?'Already booked this day':'Add Work'}</button></div>`}).join('')||'<p>No new works right now.</p>'}
   if(tab===1){h+=D.works.filter(w=>w.ids.includes(me)).map(w=>`<div class="c">${info(w)}${(w.scans||{})[me]>=2?'<p><b>QR code expired</b></p>':''}<div class="r"><a class="b" href="mailto:${esc(D.admin.email)}">Contact Admin</a>${loc(w)}</div></div>`).join('')||'<p>You have not taken any work yet. Pick one from Home.</p>'}
   if(tab===3){h+=[...D.works.filter(w=>w.ids.includes(me)).map(w=>rec(w,me)),...(b.past||[])].map(p=>`<div class="c"><b>${esc(p.place)}</b><div class="m">${esc(p.time.split('T')[0])}</div><div>Wage: ₹${esc(p.wage)}</div>${(p.adj||[]).map(x=>`<div>${x.t}: ${x.t==='Fine'?'-':'+'}₹${x.a}</div>`).join('')}<div><b>Total: ₹${p.total??p.wage}</b></div><b>${p.paid?'✓ Payment':'Unpayment'}</b></div>`).join('')||'<p>No payments yet.</p>'}
   if(tab===2){h+=`<div class="c mid">${face(b)}<div id="qr"></div><b>${esc(b.name)}</b><div>Boy ID: ${b.id}</div><div>GPay: ${esc(b.ph||'Not added')}</div><div>Experience: ${exp(b)}</div></div><button class="o" onclick="logout()">Logout</button>`}
@@ -207,7 +208,7 @@ function addWork(e){e.preventDefault();D.works.unshift({...Object.fromEntries(ne
 async function addBoy(e){e.preventDefault();const f=e.target,file=f.img.files[0];let img='',link='',face='';try{if(f.face&&f.face.files[0])face=await photo(f.face.files[0],200)}catch(x){}
  if(file){try{img=await photo(file)}catch(x){}try{const t=await new Html5Qrcode('dec').scanFile(file,false);if(t.startsWith('upi://'))link=t}catch(x){}}
  const P=PRE[R],id=P+(Math.max(100,...D.boys.filter(b=>b.id.startsWith(P)).map(b=>+b.id.slice(2)))+1);D.boys.push({id,role:R,name:f.nm.value,pw:f.pw.value,ph:f.ph.value.trim(),upi:f.upi.value.trim(),img,link,face,log:[]});save();msg=`${f.nm.value} added. ID: ${id}`;draw()}
-function take(i){const w=D.works.find(x=>x.id===i);if(w.ids.length<w.need&&!w.ids.includes(D.me))w.ids.push(D.me);save();draw()}
+function take(i){const w=D.works.find(x=>x.id===i);if(w.ids.length<w.need&&!w.ids.includes(D.me)&&!busy(w))w.ids.push(D.me);save();draw()}
 function drop(i,id){const w=D.works.find(x=>x.id===i);w.ids=w.ids.filter(x=>x!==id);save();draw()}
 function sure(t){if(event.target.dataset.ok)return true;event.target.dataset.ok=1;event.target.textContent=t;return false}
 function kick(id){if(!sure('Tap again to confirm'))return;D.boys=D.boys.filter(b=>b.id!==id);D.works.forEach(w=>w.ids=w.ids.filter(x=>x!==id));save();draw()}
@@ -255,7 +256,7 @@ A.onAuthStateChanged(auth,async u=>{off.forEach(f=>f());off=[];cache={};uid={};D
 window.check=(e,role)=>{e.preventDefault();const f=e.target,u=f.u.value.trim();
  A.signInWithEmailAndPassword(auth,role==='admin'?u:mail(u),f.p.value).catch(()=>$('er').textContent='Incorrect login details.')};
 window.logout=()=>A.signOut(auth);
-window.take=i=>F.updateDoc(F.doc(db,'works',String(i)),{ids:F.arrayUnion(D.me)}).catch(()=>{msg='Could not take this work. It may be full.';draw()});
+window.take=i=>busy(D.works.find(x=>x.id===i))?0:F.updateDoc(F.doc(db,'works',String(i)),{ids:F.arrayUnion(D.me)}).catch(()=>{msg='Could not take this work. It may be full.';draw()});
 window.addBoy=async e=>{e.preventDefault();const f=e.target,file=f.img.files[0],btn=f.querySelector('button');btn.disabled=true;
  let img='',link='',face='';try{if(f.face&&f.face.files[0])face=await photo(f.face.files[0],200)}catch(x){}
  if(file){try{img=await photo(file)}catch(x){}try{const t=await new Html5Qrcode('dec').scanFile(file,false);if(t.startsWith('upi://'))link=t}catch(x){}}
